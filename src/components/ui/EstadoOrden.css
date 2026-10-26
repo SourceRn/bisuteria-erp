@@ -1,0 +1,11 @@
+.estado-orden {
+  font-size: 11px;
+  padding: 3px 10px;
+  border-radius: var(--radius-full);
+  text-transform: capitalize;
+  white-space: nowrap;
+}
+
+.estado-orden--pendiente { background: var(--color-gold); color: #4A3814; }
+.estado-orden--procesada { background: var(--color-sage); color: var(--color-sage-dark); }
+.estado-orden--cancelada { background: #E8C4C4; color: #8A4F52; }

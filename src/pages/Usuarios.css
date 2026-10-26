@@ -1,0 +1,77 @@
+.usuarios__error { color: var(--color-danger); font-size: 13px; margin-bottom: 14px; }
+
+.usuarios__titulo { font-size: 16px; margin-bottom: 14px; }
+
+.usuarios__roles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-bottom: 32px;
+}
+
+@media (max-width: 900px) {
+  .usuarios__roles { grid-template-columns: 1fr; }
+}
+
+.usuarios__rol-card {
+  background: var(--color-bg-soft);
+  border-radius: var(--radius-md);
+  padding: 18px 20px;
+}
+
+.usuarios__rol-card h3 { font-size: 15px; margin-bottom: 12px; }
+
+.usuarios__rol-card ul { list-style: none; display: flex; flex-direction: column; gap: 7px; }
+
+.usuarios__rol-card li { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.usuarios__rol-card li svg { color: var(--color-sage-dark); flex-shrink: 0; }
+
+.usuarios__cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.usuarios__cabecera .usuarios__titulo { margin-bottom: 0; }
+
+.usuarios__enlace {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-lavender-dark);
+}
+
+.usuarios__table { background: var(--color-bg-soft); border-radius: var(--radius-md); overflow: hidden; }
+
+.usuarios__table th {
+  text-align: left;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--color-text-soft);
+  padding: 14px 16px;
+  border-bottom: 0.5px solid var(--color-bg);
+}
+
+.usuarios__table td { padding: 12px 16px; font-size: 14px; border-bottom: 0.5px solid var(--color-bg); }
+.usuarios__table tr:last-child td { border-bottom: none; }
+
+.usuarios__table select {
+  background: var(--color-bg);
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: 7px 10px;
+}
+
+.usuarios__yo { font-size: 13px; color: var(--color-text-soft); font-style: italic; }
+
+.usuarios__estado { font-size: 11px; padding: 3px 10px; border-radius: var(--radius-full); }
+.usuarios__estado--activo { background: var(--color-sage); color: var(--color-sage-dark); }
+.usuarios__estado--inactivo { background: #E8C4C4; color: #8A4F52; }
+
+.usuarios__nota { font-size: 12px; color: var(--color-text-soft); margin-top: 14px; }
