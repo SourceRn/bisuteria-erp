@@ -8,14 +8,71 @@ import { getOrdenes, getOrden, actualizarEstadoOrden } from "../services/api";
 import { moneda, fechaCorta, fechaHora, hora } from "../utils/formato";
 import "./Ordenes.css";
 
-const ESTADOS = ["pendiente", "procesada", "cancelada"];
+const ESTADOS = [
+  { id: "pendiente", label: "Pendiente" },
+  { id: "procesada", label: "Procesada" },
+  { id: "en_envio", label: "En envío" },
+  { id: "entregada", label: "Entregada" },
+  { id: "cancelada", label: "Cancelada" },
+];
 const ORIGENES = { erp: "ERP", storefront: "Tienda" };
+const METODOS = { tarjeta: "Tarjeta", paypal: "PayPal", transferencia: "Transferencia", monedero: "Monedero" };
+
+// Las mismas reglas que aplica el servidor: ventas cobra y cancela, logistica mueve el envio, admin todo
+function accionesDisponibles(estado, rol) {
+  const ventas = rol === "admin" || rol === "ventas";
+  const logistica = rol === "admin" || rol === "logistica";
+  const acciones = [];
+
+  if (estado === "pendiente" && ventas) acciones.push({ a: "procesada", texto: "Procesar orden", tipo: "primary" });
+  if (estado === "procesada" && logistica) acciones.push({ a: "en_envio", texto: "Marcar en envío", tipo: "primary" });
+  if (estado === "en_envio" && logistica) acciones.push({ a: "entregada", texto: "Marcar como entregada", tipo: "primary" });
+  if (["pendiente", "procesada", "en_envio"].includes(estado) && ventas) {
+    acciones.push({
+      a: "cancelada",
+      texto: estado === "pendiente" ? "Cancelar orden" : "Cancelar y reembolsar",
+      tipo: "danger",
+    });
+  }
+  return acciones;
+}
+
+function mensajeConfirmacion(accion, estadoActual) {
+  if (accion === "procesada") return "¿Procesar esta orden? Se cobrará y se descontará el inventario.";
+  if (accion === "en_envio") return "¿Marcar la orden como enviada?";
+  if (accion === "entregada") return "¿Marcar la orden como entregada?";
+  return estadoActual === "pendiente"
+    ? "¿Cancelar esta orden?"
+    : "¿Cancelar esta orden? Se devolverán las existencias y se reembolsará el pago.";
+}
+
+function armarAviso(res) {
+  const avisos = [];
+  if (res.reembolso) {
+    const donde = res.reembolso.metodo === "monedero" ? " al monedero del cliente" : "";
+    avisos.push(`Se reembolsaron ${moneda(res.reembolso.monto)}${donde}.`);
+  }
+  if (res.reposiciones_canceladas?.length > 0) {
+    avisos.push(
+      `Se canceló la reposición automática de: ${res.reposiciones_canceladas.map((r) => r.producto_nombre).join(", ")}.`
+    );
+  }
+  if (res.reposiciones_en_proceso?.length > 0) {
+    avisos.push(
+      `Hay un pedido a proveedor en proceso que ya no hace falta (${res.reposiciones_en_proceso
+        .map((r) => r.producto_nombre)
+        .join(", ")}). Revísalo en SCM.`
+    );
+  }
+  return avisos.length > 0 ? avisos.join(" ") : null;
+}
 
 export default function Ordenes() {
   const navigate = useNavigate();
   const location = useLocation();
   const { acceso } = useAuth();
-  const puedeGestionar = acceso?.rol === "admin" || acceso?.rol === "ventas";
+  const rol = acceso?.rol;
+  const puedeCrear = rol === "admin" || rol === "ventas";
 
   const [ordenes, setOrdenes] = useState([]);
   const [buscar, setBuscar] = useState("");
@@ -25,9 +82,8 @@ export default function Ordenes() {
 
   const [detalle, setDetalle] = useState(null);
   const [errorDetalle, setErrorDetalle] = useState(null);
-  const [accionando, setAccionando] = useState(false);
-
   const [aviso, setAviso] = useState(null);
+  const [accionando, setAccionando] = useState(false);
 
   const cargar = useCallback(() => {
     const params = {};
@@ -72,35 +128,14 @@ export default function Ordenes() {
   }, []);
 
   async function cambiarEstado(nuevo) {
-    const mensajes = {
-      procesada: "¿Procesar esta orden? Se descontará el inventario.",
-      cancelada:
-        detalle.estado === "procesada"
-          ? "¿Cancelar esta orden? Las existencias regresarán al inventario."
-          : "¿Cancelar esta orden?",
-    };
-    if (!window.confirm(mensajes[nuevo])) return;
+    if (!window.confirm(mensajeConfirmacion(nuevo, detalle.estado))) return;
 
     setAccionando(true);
     setErrorDetalle(null);
+    setAviso(null);
     try {
       const res = await actualizarEstadoOrden(detalle.id, nuevo);
-
-      const avisos = [];
-      if (res.reposiciones_canceladas?.length > 0) {
-        avisos.push(
-          `Se canceló la reposición automática de: ${res.reposiciones_canceladas.map((r) => r.producto_nombre).join(", ")}.`
-        );
-      }
-      if (res.reposiciones_en_proceso?.length > 0) {
-        avisos.push(
-          `Hay un pedido a proveedor en proceso que ya no hace falta (${res.reposiciones_en_proceso
-            .map((r) => r.producto_nombre)
-            .join(", ")}). Revísalo en SCM.`
-        );
-      }
-      setAviso(avisos.length > 0 ? avisos.join(" ") : null);
-
+      setAviso(armarAviso(res));
       await cargarDetalle(detalle.id);
       cargar();
     } catch (err) {
@@ -123,10 +158,10 @@ export default function Ordenes() {
         <select value={estado} onChange={(e) => setEstado(e.target.value)} className="ordenes__filter">
           <option value="">Todos los estados</option>
           {ESTADOS.map((e) => (
-            <option key={e} value={e}>{e}</option>
+            <option key={e.id} value={e.id}>{e.label}</option>
           ))}
         </select>
-        {puedeGestionar && (
+        {puedeCrear && (
           <button className="ordenes__new-btn" onClick={() => navigate("/ordenes/nueva")}>
             <IconPlus size={15} stroke={2} /> Nueva orden
           </button>
@@ -147,6 +182,7 @@ export default function Ordenes() {
                 <th>Cliente</th>
                 <th>Unidades</th>
                 <th>Total</th>
+                <th>Pago</th>
                 <th>Origen</th>
                 <th>Estado</th>
               </tr>
@@ -159,12 +195,13 @@ export default function Ordenes() {
                   <td>{o.cliente_nombre}</td>
                   <td>{o.unidades}</td>
                   <td>{moneda(o.total)}</td>
+                  <td>{o.metodo_pago ? METODOS[o.metodo_pago] : "—"}</td>
                   <td><span className={`ordenes__origen ordenes__origen--${o.origen}`}>{ORIGENES[o.origen]}</span></td>
                   <td><EstadoOrden estado={o.estado} /></td>
                 </tr>
               ))}
               {ordenes.length === 0 && (
-                <tr><td colSpan={7} className="ordenes__empty">No hay órdenes con esos filtros.</td></tr>
+                <tr><td colSpan={8} className="ordenes__empty">No hay órdenes con esos filtros.</td></tr>
               )}
             </tbody>
           </table>
@@ -177,6 +214,7 @@ export default function Ordenes() {
             <button className="ordenes__modal-close" onClick={() => setDetalle(null)} aria-label="Cerrar">
               <IconX size={18} />
             </button>
+
             {!detalle.items ? (
               errorDetalle ? <p className="ordenes__error">{errorDetalle}</p> : <p>Cargando...</p>
             ) : (
@@ -210,7 +248,12 @@ export default function Ordenes() {
                             ) : (
                               <span className="ordenes__thumb ordenes__thumb--vacio" />
                             )}
-                            {i.nombre}
+                            <div>
+                              {i.nombre}
+                              {i.descuento > 0 && i.promocion_nombre && (
+                                <p className="ordenes__promo">{i.promocion_nombre}</p>
+                              )}
+                            </div>
                           </td>
                           <td>{i.cantidad}</td>
                           <td>{moneda(i.precio_unitario)}</td>
@@ -218,10 +261,46 @@ export default function Ordenes() {
                         </tr>
                       ))}
                     </tbody>
-                    <tfoot>
-                      <tr><td colSpan={3}>Total</td><td>{moneda(detalle.total)}</td></tr>
-                    </tfoot>
                   </table>
+                </div>
+
+                <div className="ordenes__desglose">
+                  <div><span>Subtotal</span><span>{moneda(detalle.subtotal)}</span></div>
+                  {detalle.descuento > 0 && (
+                    <div className="is-descuento"><span>Descuento</span><span>−{moneda(detalle.descuento)}</span></div>
+                  )}
+                  {(detalle.impuestos_detalle || []).map((t) => (
+                    <div key={t.id || t.nombre}><span>{t.nombre} ({t.tasa}%)</span><span>{moneda(t.monto)}</span></div>
+                  ))}
+                  <div className="ordenes__desglose-total"><span>Total</span><span>{moneda(detalle.total)}</span></div>
+                </div>
+
+                <div className="ordenes__dos">
+                  <div>
+                    <h3 className="ordenes__subtitulo">Pago</h3>
+                    {detalle.pago ? (
+                      <>
+                        <p>{METODOS[detalle.pago.metodo]} · {moneda(detalle.pago.monto)}</p>
+                        <p className="ordenes__nota">
+                          Ref. {detalle.pago.referencia}
+                          {detalle.pago.estado === "reembolsado" ? " · reembolsado" : ""}
+                        </p>
+                      </>
+                    ) : (
+                      <p className="ordenes__nota">Sin pago registrado</p>
+                    )}
+                  </div>
+                  <div>
+                    <h3 className="ordenes__subtitulo">Entrega</h3>
+                    {detalle.direccion_envio ? (
+                      <>
+                        <p>{detalle.direccion_envio.nombre}</p>
+                        <p className="ordenes__nota">{detalle.direccion_envio.direccion}</p>
+                      </>
+                    ) : (
+                      <p className="ordenes__nota">Sin dirección registrada</p>
+                    )}
+                  </div>
                 </div>
 
                 <h3 className="ordenes__subtitulo">Historial del proceso</h3>
@@ -236,28 +315,22 @@ export default function Ordenes() {
                     </li>
                   ))}
                 </ul>
-                
+
                 {aviso && <p className="ordenes__aviso">{aviso}</p>}
                 {errorDetalle && <p className="ordenes__error">{errorDetalle}</p>}
 
-                {puedeGestionar && detalle.estado !== "cancelada" && (
+                {accionesDisponibles(detalle.estado, rol).length > 0 && (
                   <div className="ordenes__acciones">
-                    {detalle.estado === "pendiente" && (
+                    {accionesDisponibles(detalle.estado, rol).map((a) => (
                       <button
-                        className="ordenes__btn ordenes__btn--primary"
+                        key={a.a}
+                        className={`ordenes__btn ordenes__btn--${a.tipo === "danger" ? "danger" : "primary"}`}
                         disabled={accionando}
-                        onClick={() => cambiarEstado("procesada")}
+                        onClick={() => cambiarEstado(a.a)}
                       >
-                        {accionando ? "Procesando..." : "Procesar orden"}
+                        {accionando ? "Procesando..." : a.texto}
                       </button>
-                    )}
-                    <button
-                      className="ordenes__btn ordenes__btn--danger"
-                      disabled={accionando}
-                      onClick={() => cambiarEstado("cancelada")}
-                    >
-                      {detalle.estado === "procesada" ? "Cancelar y devolver stock" : "Cancelar orden"}
-                    </button>
+                    ))}
                   </div>
                 )}
               </>

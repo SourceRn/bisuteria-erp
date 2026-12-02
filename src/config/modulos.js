@@ -12,4 +12,7 @@ export const CATALOGO_MODULOS = {
   nivel_erp: { label: "Nivel ERP", ruta: "/nivel-erp" },
   usuarios: { label: "Usuarios", ruta: "/usuarios" },
   mi_actividad: { label: "Mi actividad (CRM)", url: `${CRM_URL}/mi-actividad` },
+  promociones: { label: "Promociones", ruta: "/promociones" },
+  impuestos: { label: "Impuestos", ruta: "/impuestos" },
+  monedero: { label: "Monedero", ruta: "/monedero" },
 };

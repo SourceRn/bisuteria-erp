@@ -340,3 +340,18 @@
   border-radius: var(--radius-sm);
   padding: 10px 12px;
 }
+
+.nueva__promo { font-size: 11px; color: var(--color-sage-dark); }
+
+.nueva__desglose { display: flex; flex-direction: column; gap: 8px; max-width: 320px; margin: 16px 0 0 auto; }
+.nueva__desglose div { display: flex; justify-content: space-between; font-size: 13px; color: var(--color-text-soft); }
+.nueva__desglose .is-descuento { color: var(--color-sage-dark); }
+.nueva__desglose-total { padding-top: 10px; border-top: 0.5px solid var(--color-bg); font-size: 15px !important; font-weight: 500; color: var(--color-text) !important; }
+
+.nueva__campos { display: flex; flex-direction: column; gap: 16px; margin-top: 20px; }
+.nueva__campos label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--color-text-soft); }
+.nueva__campos input[type="text"] { background: var(--color-bg); border: none; border-radius: var(--radius-sm); padding: 10px 14px; font-size: 14px; color: var(--color-text); }
+
+.nueva__pagos { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; }
+.nueva__campos .nueva__pago { flex-direction: row; align-items: center; gap: 10px; background: var(--color-bg); border: 1.5px solid transparent; border-radius: var(--radius-md); padding: 10px 14px; font-size: 14px; color: var(--color-text); cursor: pointer; }
+.nueva__pago.is-activa { border-color: var(--color-gold); }

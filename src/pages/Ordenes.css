@@ -217,3 +217,24 @@
   padding: 10px 12px;
   margin-top: 16px;
 }
+
+.ordenes__promo { font-size: 11px; color: var(--color-sage-dark); }
+
+.ordenes__desglose { display: flex; flex-direction: column; gap: 8px; max-width: 320px; margin: 16px 0 0 auto; }
+.ordenes__desglose div { display: flex; justify-content: space-between; font-size: 13px; color: var(--color-text-soft); }
+.ordenes__desglose .is-descuento { color: var(--color-sage-dark); }
+.ordenes__desglose-total { padding-top: 10px; border-top: 0.5px solid var(--color-bg-soft); font-size: 15px !important; font-weight: 500; color: var(--color-text) !important; }
+
+.ordenes__dos { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 8px; font-size: 14px; }
+@media (max-width: 520px) { .ordenes__dos { grid-template-columns: 1fr; } }
+.ordenes__nota { font-size: 12px; color: var(--color-text-soft); overflow-wrap: anywhere; }
+
+.ordenes__aviso {
+  font-size: 12px;
+  line-height: 1.5;
+  background: rgba(184, 147, 90, 0.18);
+  color: #6B4F22;
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  margin-top: 16px;
+}

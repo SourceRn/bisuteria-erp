@@ -15,9 +15,10 @@ async function request(path, options = {}) {
     },
   });
 
-  if (!res.ok) {
+    if (!res.ok) {
     const cuerpo = await res.json().catch(() => ({}));
-    const error = new Error(cuerpo.error || `Error ${res.status}`);
+    const detalle = Array.isArray(cuerpo.detalles) ? cuerpo.detalles.map((d) => d.mensaje).join(". ") : "";
+    const error = new Error(detalle || cuerpo.error || `Error ${res.status}`);
     error.status = res.status; // permite distinguir 401/403 de una API caida
     throw error;
   }
@@ -61,3 +62,30 @@ export const cambiarRolUsuario = (id, rol) =>
   request(`/usuarios/${id}/rol`, { method: "PUT", body: JSON.stringify({ rol }) });
 
 export const getRoles = () => request("/usuarios/roles");
+
+// Cotizacion (publica): el asistente de nueva orden muestra los totales reales
+export const cotizarOrden = (items) =>
+  request("/ordenes/cotizar", { method: "POST", body: JSON.stringify({ items }) });
+
+// Promociones
+export const getPromociones = () => request("/promociones");
+export const crearPromocion = (datos) => request("/promociones", { method: "POST", body: JSON.stringify(datos) });
+export const actualizarPromocion = (id, datos) =>
+  request(`/promociones/${id}`, { method: "PUT", body: JSON.stringify(datos) });
+export const cambiarActivaPromocion = (id, activa) =>
+  request(`/promociones/${id}/activa`, { method: "PUT", body: JSON.stringify({ activa }) });
+export const eliminarPromocion = (id) => request(`/promociones/${id}`, { method: "DELETE" });
+
+// Impuestos
+export const getImpuestos = () => request("/impuestos");
+export const crearImpuesto = (datos) => request("/impuestos", { method: "POST", body: JSON.stringify(datos) });
+export const actualizarImpuesto = (id, datos) =>
+  request(`/impuestos/${id}`, { method: "PUT", body: JSON.stringify(datos) });
+export const eliminarImpuesto = (id) => request(`/impuestos/${id}`, { method: "DELETE" });
+
+// Monedero (administracion)
+export const getMonederos = (params = {}) => request(`/monederos${qs(params)}`);
+export const getResumenMonederos = () => request("/monederos/resumen");
+export const getDetalleMonedero = (clienteId) => request(`/monederos/${clienteId}`);
+export const ajustarMonedero = (clienteId, datos) =>
+  request(`/monederos/${clienteId}/ajustar`, { method: "POST", body: JSON.stringify(datos) });

@@ -11,7 +11,7 @@ import {
 import Layout from "../components/layout/Layout";
 import SinAcceso from "./SinAcceso";
 import { useAuth } from "../context/AuthContext";
-import { getClientes, getProductos, procesarOrden } from "../services/api";
+import { cotizarOrden, getClientes, getProductos, procesarOrden } from "../services/api";
 import { CATALOGO_MODULOS } from "../config/modulos";
 import { moneda, fechaHora } from "../utils/formato";
 import "./NuevaOrden.css";
@@ -26,6 +26,15 @@ const PASOS_PROCESO = [
 ];
 
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Sin monedero a proposito: es dinero del cliente y solo el puede gastarlo, desde su sesion en la tienda
+const METODOS_PAGO = [
+  { id: "tarjeta", label: "Tarjeta de crédito / débito" },
+  { id: "paypal", label: "PayPal" },
+  { id: "transferencia", label: "Transferencia bancaria" },
+];
+
+const ETIQUETA_PAGO = { tarjeta: "Tarjeta", paypal: "PayPal", transferencia: "Transferencia bancaria" };
 
 function Stepper({ actual }) {
   const pasos = ["Cliente", "Productos", "Confirmar"];
@@ -74,6 +83,10 @@ function AsistenteOrden() {
   const [errorCarga, setErrorCarga] = useState(null);
   const [pasosVisibles, setPasosVisibles] = useState(0);
   const [resultado, setResultado] = useState(null);
+
+  const [metodo, setMetodo] = useState("tarjeta");
+  const [direccion, setDireccion] = useState("");
+  const [cotizacion, setCotizacion] = useState(null);
 
   // Evita actualizar estado si el usuario sale mientras se anima el procesamiento
   useEffect(() => {
@@ -126,6 +139,22 @@ function AsistenteOrden() {
   const total = lineas.reduce((acc, l) => acc + l.subtotal, 0);
   const unidades = lineas.reduce((acc, l) => acc + l.cantidad, 0);
 
+    // Al llegar al resumen, el servidor calcula promociones, IVA y total
+  useEffect(() => {
+    if (fase !== "armando" || paso !== 3) return;
+    let vigente = true;
+    setCotizacion(null);
+
+    cotizarOrden(lineas.map((l) => ({ producto_id: l.producto.id, cantidad: l.cantidad })))
+      .then((c) => vigente && setCotizacion(c))
+      .catch((err) => vigente && setError(err.message));
+
+    return () => {
+      vigente = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paso, fase]);
+
   function cambiarCantidad(producto, valor) {
     const n = Math.min(Math.max(parseInt(valor, 10) || 0, 0), producto.stock_actual);
     setCantidades((prev) => {
@@ -143,7 +172,14 @@ function AsistenteOrden() {
 
     try {
       const items = lineas.map((l) => ({ producto_id: l.producto.id, cantidad: l.cantidad }));
-      const res = await procesarOrden({ cliente_id: cliente.id, items });
+      const res = await procesarOrden({
+        cliente_id: cliente.id,
+        items,
+        metodo_pago: metodo,
+        ...(direccion.trim()
+          ? { direccion_envio: { nombre: cliente.nombre, direccion: direccion.trim(), telefono: cliente.telefono || "" } }
+          : {}),
+      });
 
       // Se revelan los pasos REALES que registro el backend, uno por uno
       for (let i = 1; i <= res.pasos.length; i++) {
@@ -170,6 +206,9 @@ function AsistenteOrden() {
     setPaso(1);
     setCliente(null);
     setCantidades({});
+    setCotizacion(null);
+    setMetodo("tarjeta");
+    setDireccion("");
     setResultado(null);
     setPasosVisibles(0);
     setError(null);
@@ -215,7 +254,7 @@ function AsistenteOrden() {
 
   /* ---------- Fase: exito ---------- */
   if (fase === "exito" && resultado) {
-    const { orden, reposiciones_generadas: reposiciones } = resultado;
+    const { orden, pago, reposiciones_generadas: reposiciones } = resultado;
     return (
       <Layout titulo="Nueva orden">
         <div className="nueva__estado">
@@ -228,6 +267,13 @@ function AsistenteOrden() {
             <div><dt>Folio</dt><dd>{orden.folio_texto}</dd></div>
             <div><dt>Cliente</dt><dd>{cliente.nombre}</dd></div>
             <div><dt>Total</dt><dd>{moneda(orden.total)}</dd></div>
+            <div>
+              <dt>Pago</dt>
+              <dd>
+                {ETIQUETA_PAGO[orden.metodo_pago] || "—"}
+                {pago?.referencia ? ` · ${pago.referencia}` : ""}
+              </dd>
+            </div>
             <div><dt>Fecha</dt><dd>{fechaHora(orden.fecha)}</dd></div>
           </dl>
 
@@ -406,51 +452,90 @@ function AsistenteOrden() {
       )}
 
       {/* Paso 3: resumen y confirmacion */}
+            {/* Paso 3: resumen y confirmacion */}
       {paso === 3 && (
         <section className="nueva__panel">
           <h2 className="nueva__titulo">Resumen de la orden</h2>
 
           {error && (
-            <p className="nueva__error">
-              No se pudo completar la orden: {error}. Ajusta las cantidades e inténtalo de nuevo.
-            </p>
+            <p className="nueva__error">No se pudo completar la orden: {error}. Ajusta los datos e inténtalo de nuevo.</p>
           )}
 
           <p className="nueva__cliente-linea">
             Cliente: <strong>{cliente.nombre}</strong>
           </p>
 
-          <div className="table-scroll">
-            <table className="nueva__tabla">
-              <thead>
-                <tr><th>Producto</th><th>Cant.</th><th>Precio unitario</th><th>Subtotal</th></tr>
-              </thead>
-              <tbody>
-                {lineas.map((l) => (
-                  <tr key={l.producto.id}>
-                    <td>{l.producto.nombre}</td>
-                    <td>{l.cantidad}</td>
-                    <td>{moneda(l.producto.precio)}</td>
-                    <td>{moneda(l.subtotal)}</td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot>
-                <tr><td colSpan={3}>Total</td><td>{moneda(total)}</td></tr>
-              </tfoot>
-            </table>
-          </div>
+          {!cotizacion ? (
+            !error && <p className="nueva__nota">Calculando total...</p>
+          ) : (
+            <>
+              <div className="table-scroll">
+                <table className="nueva__tabla">
+                  <thead>
+                    <tr><th>Producto</th><th>Cant.</th><th>Precio</th><th>Subtotal</th></tr>
+                  </thead>
+                  <tbody>
+                    {cotizacion.lineas.map((l) => (
+                      <tr key={l.producto_id}>
+                        <td>
+                          {l.nombre}
+                          {l.promocion && <p className="nueva__promo">{l.promocion.nombre}</p>}
+                        </td>
+                        <td>{l.cantidad}</td>
+                        <td>{moneda(l.precio_unitario)}</td>
+                        <td>{moneda(l.subtotal)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
 
-          <p className="nueva__nota">
-            El total final lo calcula el sistema con los precios vigentes al confirmar. Al confirmar se
-            descuenta el inventario y se registra el historial del cliente en el CRM.
-          </p>
+              <div className="nueva__desglose">
+                <div><span>Subtotal</span><span>{moneda(cotizacion.subtotal)}</span></div>
+                {cotizacion.descuento > 0 && (
+                  <div className="is-descuento"><span>Descuento</span><span>−{moneda(cotizacion.descuento)}</span></div>
+                )}
+                {cotizacion.impuestos.map((i) => (
+                  <div key={i.id}><span>{i.nombre} ({i.tasa}%)</span><span>{moneda(i.monto)}</span></div>
+                ))}
+                <div className="nueva__desglose-total"><span>Total</span><span>{moneda(cotizacion.total)}</span></div>
+              </div>
+            </>
+          )}
+
+          <div className="nueva__campos">
+            <label>
+              Dirección de entrega (opcional)
+              <input
+                type="text"
+                placeholder="Calle, número, colonia, ciudad"
+                maxLength={200}
+                value={direccion}
+                onChange={(e) => setDireccion(e.target.value)}
+              />
+            </label>
+
+            <div>
+              <p className="nueva__etiqueta">Método de pago</p>
+              <div className="nueva__pagos">
+                {METODOS_PAGO.map((m) => (
+                  <label key={m.id} className={`nueva__pago ${metodo === m.id ? "is-activa" : ""}`}>
+                    <input type="radio" name="metodo" checked={metodo === m.id} onChange={() => setMetodo(m.id)} />
+                    {m.label}
+                  </label>
+                ))}
+              </div>
+              <p className="nueva__nota">
+                El pago con monedero lo hace el propio cliente desde la tienda. Los pagos son una simulación.
+              </p>
+            </div>
+          </div>
 
           <div className="nueva__acciones">
             <button className="nueva__btn nueva__btn--ghost" onClick={() => setPaso(2)}>
               Anterior
             </button>
-            <button className="nueva__btn nueva__btn--gold" onClick={confirmar}>
+            <button className="nueva__btn nueva__btn--gold" disabled={!cotizacion} onClick={confirmar}>
               Confirmar orden
             </button>
           </div>

@@ -5,9 +5,14 @@ import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import Reportes from "./pages/Reportes";
 import Ordenes from "./pages/Ordenes";
+import NuevaOrden from "./pages/NuevaOrden";
 import NivelERP from "./pages/NivelERP";
 import Usuarios from "./pages/Usuarios";
-import NuevaOrden from "./pages/NuevaOrden";
+import Promociones from "./pages/Promociones";
+import Impuestos from "./pages/Impuestos";
+import Monedero from "./pages/Monedero";
+
+const protegida = (modulo, pagina) => <ProtectedRoute modulo={modulo}>{pagina}</ProtectedRoute>;
 
 export default function App() {
   return (
@@ -16,13 +21,16 @@ export default function App() {
         <Routes>
           <Route path="/login" element={<Login />} />
 
-          <Route path="/" element={<ProtectedRoute modulo="inicio"><Dashboard /></ProtectedRoute>} />
-          <Route path="/ordenes" element={<ProtectedRoute modulo="ordenes"><Ordenes /></ProtectedRoute>} />
-          <Route path="/reportes" element={<ProtectedRoute modulo="reportes"><Reportes /></ProtectedRoute>} />
-          <Route path="/nivel-erp" element={<ProtectedRoute modulo="nivel_erp"><NivelERP /></ProtectedRoute>} />
-          <Route path="/usuarios" element={<ProtectedRoute modulo="usuarios"><Usuarios /></ProtectedRoute>} />
-          <Route path="/ordenes/nueva" element={<ProtectedRoute modulo="ordenes"><NuevaOrden /></ProtectedRoute>} />
-          
+          <Route path="/" element={protegida("inicio", <Dashboard />)} />
+          <Route path="/ordenes" element={protegida("ordenes", <Ordenes />)} />
+          <Route path="/ordenes/nueva" element={protegida("ordenes", <NuevaOrden />)} />
+          <Route path="/promociones" element={protegida("promociones", <Promociones />)} />
+          <Route path="/impuestos" element={protegida("impuestos", <Impuestos />)} />
+          <Route path="/monedero" element={protegida("monedero", <Monedero />)} />
+          <Route path="/reportes" element={protegida("reportes", <Reportes />)} />
+          <Route path="/nivel-erp" element={protegida("nivel_erp", <NivelERP />)} />
+          <Route path="/usuarios" element={protegida("usuarios", <Usuarios />)} />
+
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>
