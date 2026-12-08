@@ -15,4 +15,5 @@ export const CATALOGO_MODULOS = {
   promociones: { label: "Promociones", ruta: "/promociones" },
   impuestos: { label: "Impuestos", ruta: "/impuestos" },
   monedero: { label: "Monedero", ruta: "/monedero" },
+    tickets: { label: "Atención a clientes (CRM)", url: `${CRM_URL}/tickets` },
 };
